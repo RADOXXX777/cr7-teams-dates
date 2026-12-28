@@ -1,4 +1,4 @@
-const C="matchday-3",FILES=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png"];
+const C="matchday-4",FILES=["./","index.html","manifest.webmanifest","𝐋𝐮𝐦𝐢𝐧𝐨𝐮𝐬ツ TikTok'ta.png"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch",e=>{const r=e.request;if(r.method!=="GET"||new URL(r.url).origin!==location.origin)return;
