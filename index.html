@@ -1,0 +1,217 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0b6b43"><style>body{margin:0}[hidden]{display:none!important}</style>
+<title>My Matchday</title>
+<meta name="claude:search" content="Football match schedule for Real Madrid, Manchester United and Al-Nassr. Shows upcoming matches with dates, kick-off times and countdowns, and saves calendar reminders 3 hours before each match.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* layout: next match scoreboard, team filter, date list, reminder setup */
+:root{--bg:#eef3ef;--card:#fff;--fg:#10231a;--mute:#56695f;--line:#d3ded7;--accent:#0b6b43;--on:#fff;--warn:#8a5300;--rm:#7a5cc4;--mu:#c8102e;--an:#c89400}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1510;--card:#14231b;--fg:#e8f2ec;--mute:#98ada1;--line:#27392f;--accent:#4fd196;--on:#06210f;--warn:#f0b44c;--rm:#a98ef0;--mu:#ff5c6c;--an:#f5c430;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b1510;--card:#14231b;--fg:#e8f2ec;--mute:#98ada1;--line:#27392f;--accent:#4fd196;--on:#06210f;--warn:#f0b44c;--rm:#a98ef0;--mu:#ff5c6c;--an:#f5c430;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 Inter,system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,.big,.time{font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+h1{font-size:34px;margin:0}h2{font-size:22px;margin:28px 0 8px}
+.mute{color:var(--mute);font-size:13px}
+.next{background:var(--card);border:2px solid var(--accent);border-radius:14px;padding:16px;margin-top:14px}
+.big{font-size:30px;font-weight:700;line-height:1.1;margin:6px 0}
+.count{font-weight:600;color:var(--accent)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:8px 14px;cursor:pointer}
+button[aria-pressed="true"],button.main{background:var(--accent);border-color:var(--accent);color:var(--on)}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+ul{list-style:none;margin:0;padding:0}
+li.m{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.time{white-space:nowrap;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.title{font-weight:600}
+.warn{color:var(--warn);font-size:13px}
+ol{padding-left:20px}
+</style>
+</head><body><main>
+<h1>My Matchday</h1>
+<div class="mute">Real Madrid, Manchester United, Al-Nassr. <span id="tz"></span></div>
+<section class="next" id="next" aria-live="polite"></section>
+<div class="filters" id="filters"></div>
+<div id="list"></div>
+<h2>Schedule updates</h2>
+<p class="mute" id="found" role="status">Getting the latest schedule…</p>
+<button class="main" id="refresh">Update now</button>
+<h2>Install the app</h2>
+<button class="main" id="install" hidden>Install</button>
+<p><b>Android:</b> open in Chrome, tap the menu, then Add to Home screen or Install app.<br><b>iPhone:</b> open in Safari, tap Share, then Add to Home Screen.<br><b>Computer:</b> open in Chrome or Edge and click the install icon in the address bar.</p>
+<h2>3-hour reminders</h2>
+<p>This page can't ring your phone while it is closed. Your calendar can: save the matches once and add them to it.</p>
+<button class="main" id="save">Save calendar file</button>
+<div class="mute" id="msg" role="status">Saves the teams selected above. Matches without a confirmed time are left out.</div>
+<p>Saved an earlier file? Delete those matches from your calendar first. After a match moves, save again and look for a leftover old entry.</p>
+<p><b>iPhone:</b> open the saved file and add all events to Calendar. Each one carries a 3-hour alert.</p>
+<p><b>Android / Google Calendar:</b> Google usually drops the alerts inside imported files, so set them on the calendar:</p>
+<ol>
+<li>On a computer, open Google Calendar and create a new calendar called Football.</li>
+<li>In that calendar's settings, set the event notification to 3 hours.</li>
+<li>Go to Settings, then Import, pick the file and choose Football.</li>
+<li>Open one match and check that it shows the 3-hour notification.</li>
+</ol>
+<h2>About these dates</h2>
+<p class="mute">The app fetches the schedule from ESPN each time you open it, and falls back to a list saved on 28 December 2026. Broadcasters can move matches, and calendar entries you already saved do not change by themselves. Later cup rounds appear only after the draw. Al-Nassr shows every club match, because Ronaldo's line-up is only known shortly before kick-off.</p>
+</main>
+<script>
+const T={rm:"Real Madrid",mu:"Manchester United",an:"Al-Nassr"};
+// [team, UTC kickoff or date, opponent, H/A, competition, note, tbc label]
+const M=[
+["mu","2026-12-30T19:30","Sunderland","H","Premier League"],
+["an","2027-01-01T16:30","Al-Hilal","H","Saudi Pro League"],
+["mu","2027-01-02T12:30","Brighton","A","Premier League"],
+["rm","2027-01-03T15:15","Getafe","H","La Liga"],
+["rm","2027-01-06T20:00","CE Europa","A","Copa del Rey"],
+["an","2027-01-07T16:30","Al-Fateh","A","Saudi Pro League","One source lists this as postponed. Check before the day."],
+["mu","2027-01-07T20:00","Newcastle","H","Premier League"],
+["rm","2027-01-09T20:00","Levante","H","La Liga"],
+["mu","2027-01-10T16:30","Chelsea","A","FA Cup"],
+["an","2027-01-11T17:00","Al-Kholood","H","King's Cup","Some reports say 12 January."],
+["an","2027-01-15T15:05","Al-Riyadh","H","Saudi Pro League"],
+["mu","2027-01-16T17:30","Aston Villa","A","Premier League"],
+["rm","2027-01-17","Málaga","A","La Liga","","16–18 Jan"],
+["rm","2027-01-19T20:00","LASK","H","Champions League"],
+["mu","2027-01-20T20:00","Bayern Munich","H","Champions League"],
+["an","2027-01-21T16:30","Al-Ettifaq","H","Saudi Pro League"],
+["mu","2027-01-24T16:30","Liverpool","H","Premier League"],
+["rm","2027-01-24","Real Betis","H","La Liga","","23–25 Jan"],
+["mu","2027-01-27T20:00","Villarreal","A","Champions League"],
+["rm","2027-01-27T20:00","Shakhtar Donetsk","A","Champions League"],
+["an","2027-01-29T12:40","Al-Taawoun","A","Saudi Pro League"],
+["rm","2027-01-31","Rayo Vallecano","A","La Liga","","30 Jan – 1 Feb"],
+["mu","2027-02-01T20:00","Brentford","A","Premier League"],
+["rm","2027-02-03T19:00","Real Sociedad","A","Supercopa"],
+["mu","2027-02-06T17:30","Chelsea","H","Premier League"],
+["an","2027-02-08T18:15","Al-Shamal","H","AFC Champions League"],
+["mu","2027-02-09T20:15","Brighton","H","Premier League"],
+["rm","2027-02-14","Athletic Club","H","La Liga","","13–15 Feb"],
+["an","2027-02-15T18:15","Shabab Al-Ahli","A","AFC Champions League"],
+["rm","2027-02-21","Sevilla","A","La Liga","","20–22 Feb"],
+["mu","2027-02-21T16:30","Nottingham Forest","A","Premier League"],
+["rm","2027-02-28","Valencia","H","La Liga","","27 Feb – 1 Mar"],
+["mu","2027-02-28T16:30","Arsenal","H","Premier League"],
+["rm","2027-03-07","Villarreal","A","La Liga","","6–8 Mar"],
+["rm","2027-03-14","Espanyol","H","La Liga","","13–15 Mar"],
+["rm","2027-03-21","Celta Vigo","A","La Liga","","20–22 Mar"],
+["rm","2027-04-04","Atlético Madrid","H","La Liga","","3–5 Apr"],
+["rm","2027-04-11","Osasuna","A","La Liga","","10–12 Apr"],
+["rm","2027-04-18","Getafe","A","La Liga","","17–19 Apr"],
+["rm","2027-04-21","Elche","H","La Liga","","20–22 Apr"],
+["rm","2027-05-02","Levante","A","La Liga","","1–3 May"],
+["rm","2027-05-09","Barcelona","H","La Liga","","8–10 May"],
+["rm","2027-05-16","Racing Santander","H","La Liga","","15–17 May"],
+["rm","2027-05-23","Alavés","A","La Liga","","22–24 May"],
+["rm","2027-05-30","Deportivo","H","La Liga","","29–31 May"],
+["mu","2027-03-03T20:00","Sunderland","A","Premier League","Provisional time. TV schedules may move it."],
+["mu","2027-03-13T15:00","Everton","H","Premier League","Provisional time. TV schedules may move it."],
+["mu","2027-03-20T15:00","Manchester City","A","Premier League","Provisional time. TV schedules may move it."],
+["mu","2027-04-10T14:00","Hull City","H","Premier League","Provisional time. TV schedules may move it."],
+["mu","2027-04-17T14:00","Ipswich","A","Premier League","Provisional time. TV schedules may move it."],
+["mu","2027-04-24T14:00","Crystal Palace","H","Premier League","Provisional time. TV schedules may move it."],
+["mu","2027-05-01T14:00","Coventry","A","Premier League","Provisional time. TV schedules may move it."],
+["mu","2027-05-08T14:00","Bournemouth","A","Premier League","Provisional time. TV schedules may move it."],
+["mu","2027-05-15T14:00","Leeds United","H","Premier League","Provisional time. TV schedules may move it."],
+["mu","2027-05-23T14:00","Tottenham","A","Premier League","Provisional time. TV schedules may move it."],
+["mu","2027-05-30T15:00","Fulham","H","Premier League","Provisional time. TV schedules may move it."],
+["an","2027-03-11","Al-Ittihad","H","Saudi Pro League","One source puts this in early February.","around 11 Mar"],
+["an","2027-03-18","Abha","A","Saudi Pro League","","around 18 Mar"],
+["an","2027-04-02","Al-Khaleej","H","Saudi Pro League","","around 2 Apr"],
+["an","2027-04-08","Al-Diriyah","A","Saudi Pro League","","around 8 Apr"],
+["an","2027-04-15","Al-Ahli","H","Saudi Pro League","","around 15 Apr"],
+["an","2027-04-18","NEOM","A","Saudi Pro League","","around 18 Apr"],
+["an","2027-04-22","Al-Faisaly","H","Saudi Pro League","","around 22 Apr"],
+["an","2027-04-29","Al-Kholood","A","Saudi Pro League","","around 29 Apr"],
+["an","2027-05-06","Al-Hazm","H","Saudi Pro League","","around 6 May"],
+["an","2027-05-20","Al-Shabab","A","Saudi Pro League","","around 20 May"],
+["an","2027-05-24","Al-Fayha","H","Saudi Pro League","","around 24 May"],
+["an","2027-05-28","Al-Hilal","A","Saudi Pro League","","around 28 May"]
+];
+const season=d=>new Date(+d-182*864e5).getUTCFullYear();
+const norm=x=>x.normalize("NFD").toLowerCase().replace(/[^a-z]/g,"");
+// Different spellings of one club must compare equal. First entry in each row is the key.
+const ALIASES=["manchestercity mancity","tottenham tottenhamhotspur spurs","nottinghamforest nottmforest nottforest","newcastle newcastleunited","brighton brightonhovealbion brightonandhovealbion","leedsunited leeds","hullcity hull","ipswich ipswichtown","coventry coventrycity","sunderland sunderlandafc","barcelona fcbarcelona barca","atleticomadrid atletico atleticodemadrid atlmadrid","athleticclub athletic athleticbilbao","realbetis betis realbetisbalompie","realsociedad sociedad","celtavigo celta rccelta rcceltadevigo","racingsantander racing","deportivo deportivolacoruna deportivodelacoruna rcdeportivo","alaves deportivoalaves","espanyol rcdespanyol","rayovallecano rayo","bayernmunich bayern bayernmunchen fcbayernmunchen fcbayernmunich","shakhtardonetsk shakhtar","lask lasklinz","alahli alahlisaudi","alfayha alfeiha","aldiriyah aldraih aldiriya","alkhaleej khaleej","altaawoun altaawon altawoun","alettifaq ettifaq","alshabab shabab","neom neomsc","alriyadh alriyadhsc","alittihad ittihad","alhilal hilal","bournemouth afcbournemouth"].map(r=>r.split(" "));
+const club=x=>{const n=norm(x).replace(/^(fc|cf)|(fc|cf)$/g,""),row=ALIASES.find(r=>r.includes(n)||r.includes(norm(x)));return row?row[0]:n};
+// A league pairing happens once a season at each ground, however far it moves.
+const league=c=>/premierleague|epl|laliga|saudiproleague|roshnsaudileague|saudileague/.test(norm(c))&&!/champions|cup/.test(norm(c));
+function make(a){const tbc=!a[1].includes("T");const at=new Date(a[1]+(tbc?"T12:00":"")+":00Z");
+ return{off:a[7]||"",id:[a[0],norm(a[4]),norm(a[2]),a[3],season(at)].join("-"),team:a[0],at,tbc,opp:a[2],ha:a[3],comp:a[4],note:a[5]||"",window:a[6]||"",end:at.getTime()+(tbc?48:2.5)*36e5}}
+const BASE=M.map(make);
+let found=[];
+try{found=JSON.parse(localStorage.getItem("found")||"[]")}catch(e){}
+let live=[]; // filled by the installable version from its live feed
+// An update replaces the same team's match on that day, or the same pairing nearby.
+function merged(){const all=BASE.slice();
+ for(const [f,trusted] of found.map(f=>[f,false]).concat(live.map(f=>[f,true]))){const n=make(f);
+  let i=all.findIndex(m=>m.team===n.team&&Math.abs(m.at-n.at)<129600000);
+  if(i<0)i=all.findIndex(m=>m.team===n.team&&m.ha===n.ha&&club(m.opp)===club(n.opp)&&(Math.abs(m.at-n.at)<45*864e5||(league(m.comp)&&league(n.comp)&&season(m.at)===season(n.at))));
+  if(n.off==="cancelled"){if(i>=0)all.splice(i,1)}
+  else if(n.off==="postponed"){if(i>=0)all[i]={...all[i],tbc:true,off:n.off,window:"new date to come",note:"Postponed. Remove any old calendar entry.",end:Date.now()+864e5}}
+  else if(i<0)all.push(n);
+  else if(trusted||!(n.tbc&&!all[i].tbc))all[i]={...n,opp:all[i].opp,comp:all[i].comp,id:all[i].id}}
+ return all}
+const title=m=>m.ha==="H"?`${T[m.team]} v ${m.opp}`:`${m.opp} v ${T[m.team]}`;
+const day=d=>d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
+const clock=d=>d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"});
+let on={rm:true,mu:true,an:true};
+try{Object.assign(on,JSON.parse(localStorage.getItem("teams")||"{}"))}catch(e){}
+const $=id=>document.getElementById(id);
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}
+const upcoming=()=>merged().filter(m=>on[m.team]&&m.end>Date.now()).sort((a,b)=>a.at-b.at);
+function until(m){const ms=m.at-Date.now();if(ms<=0)return"Kicked off";const n=Math.floor(ms/6e4),d=Math.floor(n/1440),h=Math.floor(n%1440/60);
+return(ms<=3*36e5?"Starting soon: ":"Kick-off in ")+(d?`${d}d ${h}h`:h?`${h}h ${n%60}m`:`${n}m`)}
+function render(){
+ const list=upcoming(),box=$("next"),first=list.find(m=>!m.off);
+ box.replaceChildren();
+ if(first){box.append(el("div","mute","Next match · "+first.comp),el("div","big",title(first)),el("div","",first.tbc?"Date and time not confirmed ("+first.window+")":day(first.at)+", "+clock(first.at)),el("div","count",first.tbc?"":until(first)));if(first.note)box.append(el("div","warn",first.note))}
+ else box.append(el("div","","No matches to show. Pick a team, or check for new matches below."));
+ const out=$("list");out.replaceChildren();let month="",ul;
+ for(const m of list){const k=m.at.toLocaleDateString("en-GB",{month:"long",year:"numeric"});
+  if(k!==month){month=k;ul=el("ul");out.append(el("h2","",k),ul)}
+  const li=el("li","m"),l=el("div"),r=el("div");
+  l.append(el("div","time",m.off?"PPD":m.tbc?"TBC":clock(m.at)),el("div","mute",m.tbc?m.window:day(m.at)));
+  const t=el("div","title"),dot=el("span","tag");dot.style.background=`var(--${m.team})`;t.append(dot,title(m));
+  r.append(t,el("div","mute",m.comp+(m.tbc?" · date and time not confirmed":"")));
+  if(m.note)r.append(el("div","warn",m.note));
+  li.append(l,r);ul.append(li)}
+}
+for(const k in T){const b=el("button","",T[k]);b.setAttribute("aria-pressed",on[k]);b.onclick=()=>{on[k]=!on[k];b.setAttribute("aria-pressed",on[k]);try{localStorage.setItem("teams",JSON.stringify(on))}catch(e){}render()};$("filters").append(b)}
+function ics(list){const f=d=>d.toISOString().replace(/[-:]|\.\d{3}/g,""),esc=s=>s.replace(/[\\,;]/g,"\\$&");
+ const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//My Matchday//EN","CALSCALE:GREGORIAN"];
+ for(const m of list.filter(m=>!m.tbc&&m.at>Date.now()))L.push("BEGIN:VEVENT",`UID:${m.id}@mymatchday`,"SEQUENCE:"+Math.floor(Date.now()/1000),"DTSTAMP:"+f(new Date()),"DTSTART:"+f(m.at),"DTEND:"+f(new Date(+m.at+72e5)),"SUMMARY:"+esc(title(m)),"DESCRIPTION:"+esc(m.comp+(m.note?". "+m.note:"")),"BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+esc(title(m))+" in 3 hours","TRIGGER:-PT3H","END:VALARM","END:VEVENT");
+ L.push("END:VCALENDAR");return L.join("\r\n")+"\r\n"}
+$("tz").textContent="Times are in your device's time zone.";
+render();setInterval(render,30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)render()});
+const dl=Promise.resolve({save:async({filename,data})=>{const u=URL.createObjectURL(new Blob([data],{type:"text/calendar"})),a=el("a");a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4)}});
+$("save").onclick=async()=>{const d=await dl,msg=$("msg");
+ if(!upcoming().some(m=>!m.tbc&&m.at>Date.now())){msg.textContent="Nothing to save. Select a team that has a match with a confirmed time.";return}if(!d){msg.textContent="Saving files isn't available in this view. Open the page in a web browser.";return}
+ try{await d.save({filename:"my-matches.ics",data:ics(upcoming())});msg.textContent="File saved. Follow the steps for your phone below."}catch(e){msg.textContent=e.code==="declined"?"Not saved.":"Couldn't save the file here. Try opening the page in a web browser."}};
+const FEED={rm:86,mu:360,an:817};
+function fromFeed(team,e){const c=e.competitions?.[0],us=c?.competitors?.find(x=>String(x.team?.id??x.id)===String(FEED[team])),them=c?.competitors?.find(x=>x!==us);
+ const name=them?.team?.displayName,at=Date.parse(e.date);if(!us||!name||isNaN(at))return null;
+ const st=(c.status?.type?.name||e.status?.type?.name||""),off=/POSTPONED/.test(st)?"postponed":/CANCEL/.test(st)?"cancelled":"";
+ const sure=e.timeValid!==false,iso=new Date(at).toISOString();
+ return[team,iso.slice(0,sure?16:10),name,us.homeAway==="home"?"H":"A",e.league?.name||"Match","",sure?"":"around "+day(new Date(at)),off]}
+let stamp="";
+try{const c=JSON.parse(localStorage.getItem("feed")||"null");if(c){live=c.live;stamp=c.stamp;render()}}catch(e){}
+let busy=false;
+async function update(){if(busy)return;busy=true;const info=$("found");info.textContent="Getting the latest schedule…";
+ const res=await Promise.allSettled(Object.keys(FEED).map(async k=>{const r=await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${FEED[k]}/schedule?fixture=true`,{signal:AbortSignal.timeout(15000)});if(!r.ok)throw 0;const j=await r.json();const l=(j.events||[]).map(e=>fromFeed(k,e)).filter(Boolean);if(!l.length)throw 0;return[k,l]}));
+ const good=res.filter(r=>r.status==="fulfilled").map(r=>r.value);
+ for(const [k,l] of good)live=live.filter(f=>f[0]!==k).concat(l);
+ const when=stamp?"the update from "+stamp:"the list saved on 28 Dec 2026";
+ if(good.length===3){stamp=day(new Date())+", "+clock(new Date());info.textContent="Updated "+stamp+" from ESPN."}
+ else info.textContent=good.length?"Only some teams could be updated. Check important matches with the club.":"Couldn't get the latest schedule. Showing "+when+".";
+ if(good.length){try{localStorage.setItem("feed",JSON.stringify({live,stamp}))}catch(e){}render()}
+ busy=false}
+$("refresh").onclick=update;update();
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)update()});
+let ask;addEventListener("beforeinstallprompt",e=>{e.preventDefault();ask=e;$("install").hidden=false});
+$("install").onclick=()=>{ask.prompt();$("install").hidden=true};
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+
+</body></html>
